@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# Check if a filename was provided as an argument
+if [ -z "$1" ]; then
+    echo "Usage: c64run filename.txt"
+    exit 1
+fi
+
+INPUT_FILE="$1"
+
+# Automatically derive project name from input file (e.g., adventure.txt -> adventure)
+PROJECT_NAME="${INPUT_FILE%.*}"
+BUILD_DIR="build-$PROJECT_NAME"
+
+PRG_FILE="$BUILD_DIR/main.prg"
+DISK_IMAGE="$BUILD_DIR/$PROJECT_NAME.d81"
+
+# 1. Prepare environment and dynamically named directories
+mkdir -p "$BUILD_DIR"
+rm -f "$DISK_IMAGE"
+rm -f "$PRG_FILE"
+
+echo "=== Phase 1: Compiling BASIC Source ==="
+# Normalize text stream to lowercase and tokenize to C64 binary format
+tr 'A-Z' 'a-z' < "$INPUT_FILE" | petcat -w2 -o "$PRG_FILE" --
+
+if [ $? -ne 0 ]; then
+    echo "Error: Compilation of the source file failed!"
+    exit 1
+fi
+
+echo "=== Phase 2: Provisioning 800KB D81 Volume ==="
+# Format a fresh D81 disk image using the project name
+c1541 -format "$PROJECT_NAME,kh" d81 "$DISK_IMAGE"
+
+echo "=== Phase 3: Deploying Assets to Disk ==="
+# Write the primary binary to the volume file allocation table as "start"
+c1541 -attach "$DISK_IMAGE" -write "$PRG_FILE" "start"
+
+echo "=== Phase 4: Bootstrapping VICE Emulator ==="
+# Mount the storage artifact and trigger non-blocking autostart sequence
+x64sc -autostart "$DISK_IMAGE" &
+
+echo "Success: Build pipeline complete. Artifacts generated inside: $BUILD_DIR/"
