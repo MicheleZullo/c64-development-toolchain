@@ -1,0 +1,21 @@
+# --- C64 Development Toolchain Template ---
+
+# Ignore all dynamic, project-specific build directories
+build-*/
+build/
+
+# Ignore compiled C64 binaries and disk images if generated locally outside build dirs
+*.prg
+*.d64
+*.d81
+*.crt
+
+# Ignore modern IDE and editor configurations
+.vscode/
+.idea/
+*.swp
+*~
+
+# Ignore OS-specific system files
+.DS_Store
+Thumbs.db
